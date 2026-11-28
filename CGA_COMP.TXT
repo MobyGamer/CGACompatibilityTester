@@ -223,6 +223,7 @@ Version History:
         Made information dialogs easier to read and less cluttered.
 1.31:   Fixed multiburst pattern only working once per program start.
 1.32:   Better monitor adjustment pattern for M24/6300/6060 monochrome CRTs
+1.33:   Fixed linear gray ramp on M24/6300 monochrome CRTs :-P
 
 Possible future enhancements:
 - Test on PCjr and ensure all tests work on PCjr

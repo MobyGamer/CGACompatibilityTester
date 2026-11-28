@@ -334,6 +334,7 @@ begin
       if astring='motion' then MotionTest;
       if astring='audiosync' then audioSync;
       if astring='40col' then test40col;
+      if astring='makeramp' then MakeRamp;
     end;
   end;
 end;

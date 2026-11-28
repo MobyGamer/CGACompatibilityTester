@@ -14,6 +14,7 @@ Procedure CalibAspectNTSC;
 Procedure CalibUniform;
 Procedure CalibLinearRGB;
 Procedure CalibMultiburst;
+Procedure MakeRamp;
 
 implementation
 
@@ -405,12 +406,15 @@ end;
 
 Procedure CalibMonochrome;
 const
+  custdiagM24:array[0..15] of byte=(
+    {customer diags show this:
+    $00,$11,$44,$55,$22,$33,$66,$77, $88,$99,$cc,$dd,$aa,$bb,$ee,$ff
+    ...but that isn't a linear ramp.  It is in top and bottom halves.}
+    $00,$11,$44,$55,$22,$33,$66,$77, $88,$99,$cc,$dd,$aa,$bb,$ee,$ff
+  );
   grayrampM24:array[0..15] of byte=(
-     {customer diags show this:
-     $00,$11,$44,$55,$22,$33,$66,$77, $88,$99,$cc,$dd,$aa,$bb,$ee,$ff
-     ...but that isn't a linear ramp.  It is in top and bottom halves}
-     { $00,$11,$44,$55,$22,$33,$88,$99,$66,$cc,$77,$dd,$aa,$bb,$ee,$ff}
-     $00,$11,$44,$55,$22,$33,$66,$77, $88,$99,$cc,$dd,$aa,$bb,$ee,$ff
+    {Empirically discovered with makeramp, as the calcs weren't working out}
+    $00,$11,$88,$44,$99,$55,$cc,$22,$dd,$33,$aa,$66,$77,$bb,$ee,$ff
   );
   grayrampUnknown1:array[0..15] of byte=(
     $00,$88,$11,$99,$22,$aa,$33,$bb,$44,$cc,$55,$dd,$66,$ee,$77,$ff
@@ -512,17 +516,18 @@ begin
   all 16 monochrome green shades}
   Screen.clear($07,#0);
   if choice=1 then begin
-    for foo:=1 to 15 do
+    for foo:=0 to 15 do
       Screen.FillBox((foo*5)+1,1,(foo*5)+5,24,grayramp[foo] AND $F0,0);
     Screen.WriteCenter(25,$0F,'°±² ºð These bars represent all 16 monochrome shades from dark to white ðº ²±°');
     PauseUser;
+    move(custdiagM24,grayramp,sizeof(grayramp));
   end;
 
   {color attribute 0 is a special case to the TTOT libary, unfortunately,
   so we need to work around it by using a non-zero attribute.  Can't use
   $01 because M24 underlines everything with a blue or lightblue foreground.}
   Screen.clear($07,#0);
-  for foo:=1 to 7 do
+  for foo:=0 to 7 do
     Screen.FillBox((foo*10)+1,1,(foo*10)+10,12,grayramp[foo] AND $F0,0);
   for foo:=8 to 15 do
     Screen.FillBox((foo*10)+1,12,(foo*10)+10,23,grayramp[foo] AND $F0,0);
@@ -742,6 +747,86 @@ begin
   end;
   dispose(vs,done);
   PostTest;
+end;
+
+Procedure MakeRamp;
+var
+  ramp:array[0..15] of byte;
+  i,pos,tmp:byte;
+  selected:boolean;
+  key:word;
+
+  function GetKeyWord:word; assembler;
+  asm
+    mov ah,00h
+    int 16h
+  end;
+
+  procedure DrawRamp;
+  var
+    k,attr:byte;
+  begin
+    for k:=0 to 15 do begin
+      Screen.FillBox((k*5)+1,1,(k*5)+5,22,(ramp[k] shl 4) OR $07,0);
+      if k=pos then attr:=$0F else attr:=$07;
+      Screen.WriteAt((k*5)+1,23,attr,'  '+HexNybble[ramp[k] and $0F]+'  ');
+    end;
+    Screen.PartClear(1,24,80,24,$07,' ');
+    if selected then
+      Screen.WriteAt((pos*5)+1,24,$70,'< ^ >')
+    else
+      Screen.WriteAt((pos*5)+1,24,$0F,'  ^  ');
+  end;
+
+begin
+  for i:=0 to 15 do ramp[i]:=i;
+  pos:=1;
+  selected:=false;
+  asm
+    mov ax,0003h
+    int 10h
+  end;
+  m6845_SetMode(c_fast_char_clock+c_videosignal_enable);
+  Screen.Clear($07,#0);
+  m6845_SetCursorLoc(80*25);
+  Screen.WriteCenter(25,$07,'Left/Right: Move   Enter: Pick up/Drop   ESC: Exit & print');
+  DrawRamp;
+  repeat
+    key:=GetKeyWord;
+    case Lo(key) of
+      13:begin
+           selected:=not selected;
+           DrawRamp;
+         end;
+      0:case Hi(key) of
+          $4B:if pos>1 then begin
+                if selected then begin
+                  tmp:=ramp[pos];
+                  ramp[pos]:=ramp[pos-1];
+                  ramp[pos-1]:=tmp;
+                end;
+                dec(pos);
+                DrawRamp;
+              end;
+          $4D:if pos<14 then begin
+                if selected then begin
+                  tmp:=ramp[pos];
+                  ramp[pos]:=ramp[pos+1];
+                  ramp[pos+1]:=tmp;
+                end;
+                inc(pos);
+                DrawRamp;
+              end;
+        end;
+    end;
+  until Lo(key)=27;
+  PostTest;
+  for i:=0 to 15 do begin
+    Write('$',HexNybble[ramp[i] and $0F]);
+    if i<15 then Write(',');
+  end;
+  Writeln;
+  halt;
 end;
 
 end.
