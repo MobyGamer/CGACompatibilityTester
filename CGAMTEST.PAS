@@ -414,7 +414,7 @@ const
   );
   grayrampM24:array[0..15] of byte=(
     {Empirically discovered with makeramp, as the calcs weren't working out}
-    $00,$11,$88,$44,$99,$55,$cc,$22,$dd,$33,$aa,$66,$77,$bb,$ee,$ff
+    $00,$11,$88,$44,$99,$55,$cc,$22,$dd,$33,$aa,$66,$bb,$77,$ee,$ff
   );
   grayrampUnknown1:array[0..15] of byte=(
     $00,$88,$11,$99,$22,$aa,$33,$bb,$44,$cc,$55,$dd,$66,$ee,$77,$ff
